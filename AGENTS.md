@@ -213,11 +213,31 @@ browser dialog → commitEngineDialog (PUT patch)
 - **The key is write-only**: `stripApiKeys` removes it from the draft once the
   save lands, so later debounced saves never re-send a plaintext copy. The
   browser only ever reads back `hasApiKey`.
+- **The GitHub token is scoped to `github`.** `composeSearchHeaders()`
+  (`src/search-headers.ts`) adds `authorization: Bearer <githubToken>` only
+  for the `github` engine. Spreading it onto every engine looked harmless, but
+  `src/client.ts` lowercases header names before the wire — so it REPLACED
+  Tavily's / DeepSeek's own Bearer credential and leaked the GitHub token to
+  those third-party hosts. `tests/search-headers.spec.ts` pins the scope.
 - **`tests/engine-config-wiring.spec.ts`** pins the env-var NAMES on both
   sides — a rename on one side alone degrades silently to "unset".
   **`tests/client-chunks.spec.ts`** drives the real dialog (react-dom/server
   drops handlers, so it uses a recording `createElement` spy to reproduce
   typing and saving). Those two specs are what hold the four hops together.
+
+### DeepSeek: `deepseek-api` is the HTTP API, `deepseek-official` is the in-app account
+
+`deepseek-official` is the DSH-native provider: it runs inside the host, uses
+the account the user signed into the app with, and is unreachable from the CLI
+(`runSearch` answers `unavailable` for it). `deepseek-api` is the standalone
+`POST https://api.deepseek.com/v1/tools/search` JSON API with a Bearer key — a
+normal registry engine that works in the host and in a one-shot CLI alike.
+They are separate ids on purpose: a chain may carry both, and neither shadows
+the other. The direct engine bills per successful request, has NO keyless tier
+(so `auth.optional` stays unset and a missing key short-circuits before the
+wire), sits last in the registry, and is absent from the default chain.
+`resolveEngineApiKey` falls back to the SDK-standard `DEEPSEEK_API_KEY` after
+the plugin-scoped `DSH_NETWORK_DEEPSEEK_API_KEY`.
 
 ### Mojeek: the credential is a cookie, and the PoW lives OUTSIDE the search path
 

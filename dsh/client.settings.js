@@ -50,6 +50,7 @@ window.__ModuleLoader__.load({
       'mojeek-free': 'https://www.mojeek.com/search',
       mojeek: 'https://www.mojeek.com/search',
       tavily: 'https://api.tavily.com/search',
+      'deepseek-api': 'https://api.deepseek.com/v1/tools/search',
       // SearXNG is deliberately NOT here: it is self-hosted, so its
       // endpoint must stay editable in the engine dialog (built-in engines
       // with a fixed endpoint get a locked input). The loopback default
@@ -64,19 +65,21 @@ window.__ModuleLoader__.load({
     // the key map another way still works; the CLI resolves the same map.
     // `mojeek` (the official Search API) DOES offer an API key field: every
     // query is billed and `api_key=…` is the documented credential.
-    var ENGINE_HAS_API_KEY = { bing: false, duckduckgo: false, baidu: false, so360: false, github: false, searxng: false, brave: true, 'mojeek-free': false, mojeek: true, tavily: true }
+    // `deepseek-api` is the direct HTTP Search API and its Bearer key is the
+    // only credential — the keyless path does not exist there (unlike Tavily).
+    var ENGINE_HAS_API_KEY = { bing: false, duckduckgo: false, baidu: false, so360: false, github: false, searxng: false, brave: true, 'mojeek-free': false, mojeek: true, tavily: true, 'deepseek-api': true }
     // GitHub engine: token / indexes / sort live inside the engine edit
     // dialog (config.githubToken / githubIndexes / githubSort), committed
-    // through githubSettingsPatch() on save. Brave / Tavily keys ride the
-    // generic `searchEngineConfigs[id].apiKey` path (see the needsKey block
-    // below). Tavily supports a documented keyless mode when no key is set,
-    // so the dialog DOES offer a key field (rate-limited tier still works
+    // through githubSettingsPatch() on save. Brave / Tavily / DeepSeek keys
+    // ride the generic `searchEngineConfigs[id].apiKey` path (see the needsKey
+    // block below). Tavily supports a documented keyless mode when no key is
+    // set, so the dialog DOES offer a key field (rate-limited tier still works
     // and a stored key removes the rate limit) — the badge reflects the
     // stored map, just like Brave.
     var GITHUB_INDEX_LABELS = { repositories: 'Repositories', code: 'Code', issues: 'Issues', users: 'Users' }
     var GITHUB_SORTS = ['best', 'stars', 'updated']
     /** Per-engine one-line description shown inside the edit dialog. */
-    var ENGINE_HINTS = { bing: 'engineHintBing', duckduckgo: 'engineHintDuckduckgo', baidu: 'engineHintBaidu', so360: 'so360Hint', github: 'githubHint', searxng: 'searxngHint', brave: 'braveHint', 'mojeek-free': 'mojeekHint', mojeek: 'mojeekApiHint', tavily: 'tavilyHint', 'deepseek-official': 'deepseekNativeHint' }
+    var ENGINE_HINTS = { bing: 'engineHintBing', duckduckgo: 'engineHintDuckduckgo', baidu: 'engineHintBaidu', so360: 'so360Hint', github: 'githubHint', searxng: 'searxngHint', brave: 'braveHint', 'mojeek-free': 'mojeekHint', mojeek: 'mojeekApiHint', tavily: 'tavilyHint', 'deepseek-api': 'deepseekApiHint', 'deepseek-official': 'deepseekNativeHint' }
 
     /** Build the github settings patch from a draft. The token is
      *  write-only: a non-empty typed value stores the key, the magic

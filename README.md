@@ -130,13 +130,14 @@ tool switches, GitHub) above the raw JSON.
 | `brave` | **keyed, billed** |
 | `mojeek` | none (Altcha-gated) / **keyed, billed** |
 | `tavily` | keyless (rate-limited) / **keyed, billed** |
+| `deepseek-api` | **keyed, billed** (DeepSeek Search API; not the native engine) |
 
 Bing → DuckDuckGo → Baidu is the default chain; the other are opt-in.
 See [Search engines](docs/search-engines.md) for more details.
 
 ### Optional native DeepSeek search
 
-Add **DeepSeek (native)** in Settings → Network → Search engines, then use the move controls to choose its fallback position. Existing chains remain unchanged. The plugin runs the official provider in an isolated Cordis scope using DSH-managed native settings and credentials. Verified with DSH **0.2.0-rc.2**; no host patch or duplicate Cordis installation is needed. Native failures fall back, valid empty results stop, and cancellation terminates the chain. Standalone CLI native searches report that a DSH host is required. See [native search](docs/native-search.md) for configuration and test details.
+Add **DeepSeek (native)** in Settings → Network → Search engines, then use the move controls to choose its fallback position. Existing chains remain unchanged. The plugin runs the official provider in an isolated Cordis scope using DSH-managed native settings and credentials. Verified with DSH **0.2.0-rc.2**; no host patch or duplicate Cordis installation is needed. Native failures fall back, valid empty results stop, and cancellation terminates the chain. Standalone CLI native searches report that a DSH host is required. See [native search](docs/native-search.md) for configuration and test details. The keyed HTTP counterpart is a separate engine — **DeepSeek Search API** (`deepseek-api`) — which uses an API key instead of the in-app account and also works from the standalone CLI; see [search engines](docs/search-engines.md#deepseek-search-api).
 
 ### Sidebar web search
 

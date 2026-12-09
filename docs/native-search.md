@@ -5,6 +5,13 @@ Settings → Network → Search engines and move it to the desired position.
 The default and every existing saved chain are unchanged. Native search uses
 an auxiliary model request and may be billed under the user's DeepSeek plan.
 
+> Not to be confused with **`deepseek-api`** — the standalone DeepSeek Search
+> API (`POST https://api.deepseek.com/v1/tools/search`, Bearer key). That one
+> is a normal CLI engine: it runs inside the host and in a one-shot CLI, bills
+> per successful request, and needs an API key rather than an app login. The
+> two ids coexist and a chain may contain both; see
+> [search-engines.md](search-engines.md#deepseek-search-api).
+
 ## Supported installation
 
 The integration is verified against **DSH 0.2.0-rc.2**, official Git tag

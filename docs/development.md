@@ -163,6 +163,7 @@ dsh-network/
 │       ├── bing.ts / duckduckgo.ts / baidu.ts / so360.ts / github.ts / searxng.ts / brave.ts
 │       ├── mojeek-free.ts      # HTML SERP + cookie credential + 403/challenge classification
 │       │                       # so360.ts: HTML SERP + the HTTP-200 CAPTCHA-wall classification
+│       ├── deepseek-api.ts     # DeepSeek Search API (Bearer key, POST JSON; not the native engine)
 │       └── index.ts            # barrel + registerDefaultEngines()
 ├── tests/                      # see "Test suite" above
 └── dist/                       # built artifacts (gitignored)

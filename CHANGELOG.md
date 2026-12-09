@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 as far as the public npm surface (`@naivg/dsh-network`) is concerned.
 
+## [Unreleased]
+
+### Added
+
+- **Search engine: DeepSeek Search API** — `deepseek-api` engine for
+  `POST https://api.deepseek.com/v1/tools/search` (Bearer key; billed per
+  successful request). Registered last, absent from the default chain, and
+  it sends no request without a key — there is no keyless tier. Deliberately
+  separate from the host-only `deepseek-official` native engine: a chain may
+  contain both. Standalone CLI runs can read
+  `DSH_NETWORK_DEEPSEEK_API_KEY` or the SDK-standard `DEEPSEEK_API_KEY`.
+
+### Changed
+
+- **GitHub token Overlap** - the CLI spread the GitHub token onto every engine's 
+headers, which client.ts lowercases — silently replacing Tavily/DeepSeek credentials 
+and leaking the GitHub token to those hosts. Now keys are assembled by 
+`composeSearchHeaders()` in `src/search-headers.ts`; the GitHub token is injected 
+only into the GitHub engine.
+- **`web_sitemap` query support** - Now when the --digest parameter is used, 
+the query criteria are taken into account instead of always returning the 
+entire directory.
+
 ## [1.4.0] - 2026-10-15
 
 ### Added

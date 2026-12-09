@@ -117,11 +117,12 @@ DeepSeek Harness 自带 `web_search` 和 `web_fetch`, 覆盖了相当一部分�
 | `brave` | **需要密钥, 按量计费** |
 | `mojeek` | 无 (Altcha 验证) / **需要密钥, 按量计费** |
 | `tavily` | 无密钥 (频率限制) / **需要密钥, 按量计费** |
+| `deepseek-api` | **需要密钥, 按量计费**(DeepSeek Search API,与原生引擎不同) |
 
 默认链是 Bing → DuckDuckGo → Baidu, 其余都是可选。更多细节见
 [搜索引擎](docs/search-engines.md)。
 
-在 **设置 → 网络 → 搜索引擎 → 添加** 中选择 **DeepSeek (native)**，再用上移/下移调整优先级。已有搜索链不会自动改变。原生节点复用官方插件，在独立作用域运行；配置与登录由 DSH 管理，不在本插件中填写密钥。已验证 DSH **0.2.0-rc.2**，无需修改宿主或安装第二套 Cordis。原生调用失败时尝试下一节点；正常空结果停止搜索；取消立即终止。原生服务仅能在 DSH 宿主内运行，独立 CLI 会明确报告不可用。见[兼容与测试说明](docs/native-search.md)。
+在 **设置 → 网络 → 搜索引擎 → 添加** 中选择 **DeepSeek (native)**，再用上移/下移调整优先级。已有搜索链不会自动改变。原生节点复用官方插件，在独立作用域运行；配置与登录由 DSH 管理，不在本插件中填写密钥。已验证 DSH **0.2.0-rc.2**，无需修改宿主或安装第二套 Cordis。原生调用失败时尝试下一节点；正常空结果停止搜索；取消立即终止。原生服务仅能在 DSH 宿主内运行，独立 CLI 会明确报告不可用。见[兼容与测试说明](docs/native-search.md)。需要 API Key 的 HTTP 对应物是另一个独立引擎 **DeepSeek Search API**(`deepseek-api`): 它用密钥而不是应用内账号,独立 CLI 也能运行;见[搜索引擎](docs/search-engines.md#deepseek-search-api)。
 
 ### 侧边栏网页搜索
 

@@ -8,7 +8,7 @@ the fields that shape search as a whole. For the rest of the settings see
 
 ## The chain
 
-Ten engines ship with the plugin. The chain is tried **in order**, and the
+Eleven engines ship with the plugin. The chain is tried **in order**, and the
 first engine that returns hits wins:
 
 | Engine id | Source | Default chain | Credential |
@@ -23,8 +23,9 @@ first engine that returns hits wins:
 | `mojeek-free` | HTML scrape of `www.mojeek.com/search` (personal study purposes) | opt-in | none |
 | `mojeek` | Mojeek official Search API (`fmt=json`) | opt-in | **keyed, billed** |
 | `tavily` | Tavily Search JSON API (`POST /search`) | opt-in | keyed (billed; keyless fallback) |
+| `deepseek-api` | DeepSeek Search API (`POST /v1/tools/search`) | opt-in | **keyed, billed** |
 
-The three scrapers are always reachable; the other seven need something to be
+The three scrapers are always reachable; the other eight need something to be
 worth adding — a token, a hostname, a subscription, an index of their own, or
 an IP budget you are willing to spend — so they are never enabled behind your
 back. Default chain order is `['bing', 'duckduckgo', 'baidu']`.
@@ -34,6 +35,13 @@ back. Default chain order is `['bing', 'duckduckgo', 'baidu']`.
 > official billed Search API (`fmt=json`, `?api_key=…`). The id is the
 > product, not the host: each chain row points at one engine and the engine
 > decides what kind of answer to expect.
+>
+> **Two engines carry the DeepSeek name, and they are not interchangeable.**
+> `deepseek-api` is the standalone, keyed HTTP Search API documented here —
+> it works in the host and in a one-shot CLI alike. `deepseek-official` is the
+> DSH-native provider: it runs inside the host, uses the account you signed
+> into the app with, and is unreachable from the CLI. Neither shadows the
+> other, and a chain may contain both.
 >
 > **`tavily` is the only engine that ALSO ships a documented keyless mode.**
 > Tavily's `/search` answers `X-Tavily-Access-Mode: keyless` with a
@@ -71,7 +79,7 @@ Each engine row opens an **Edit** dialog with up to three parts:
 | Part | What it is |
 |---|---|
 | **Endpoint** | The engine's base URL. Locked for the built-ins that have a fixed endpoint; editable for SearXNG. |
-| **API Key** | The engine credential, **where the engine has one to give** — `brave` and nothing else. Write-only: the host stores it, the browser only ever reads back `hasApiKey`, and saving with the field empty keeps the key you already stored. |
+| **API Key** | The engine credential, **where the engine has one to give** — `brave`, `mojeek`, `tavily`, and `deepseek-api`. Write-only: the host stores it, the browser only ever reads back `hasApiKey`, and saving with the field empty keeps the key you already stored. |
 | **Custom options** | Free-form parameters, one `key=value` per line, appended to the request. |
 
 An engine with no key to configure has no **API Key** field at all — not a
@@ -360,6 +368,49 @@ Search` and `Authentication verified` are the user's "ready" gate (a
 live `tvly search "..." --json` from the CLI; or, within dsh, a confirmed
 key in the dialog).
 
+## DeepSeek Search API
+
+DeepSeek's hosted web search — `POST https://api.deepseek.com/v1/tools/search`
+with a JSON body, authenticated by `Authorization: Bearer <key>`. It is billed
+per **successful** request at about ¥5 per 1,000 (failed, empty and timed-out
+requests are free), so it is opt-in and never sends a request without a key.
+
+1. Add `deepseek-api` to the chain (or pin it per call with
+   `engine: "deepseek-api"`).
+2. Paste the API key into the dialog's **API Key** field. A standalone CLI run
+   can instead set `DSH_NETWORK_DEEPSEEK_API_KEY`, or the SDK-standard
+   `DEEPSEEK_API_KEY` (the plugin-scoped variable wins).
+3. Optionally add parameters:
+
+| Parameter | Accepted values | Effect |
+|---|---|---|
+| `oriQuestion` | 1-128 chars | The user question that triggered the search, for intent. Dropped when over 128 chars rather than truncated. |
+| `localization` | an IPv4 / IPv6 address | Prefer results localized to that address. Dropped unless it parses as an IP. |
+
+`count` follows the call's result cap (clamped to 1-50). Search operators pass
+through inside the query unchanged: `site:github.com`,
+`-site:example.com`, `-广告`, `-"release notes"`, `"exact phrase"`,
+`lang:zh,en`, `after:2025`, `before:2026-06-01`.
+
+`need_content` is deliberately not exposed: a search hit carries one excerpt,
+so a full page body could only be truncated into it — use `web_fetch` for the
+full text of a page you picked.
+
+Each hit carries DeepSeek's long `summary` as its excerpt — the field the docs
+describe as meant for a model to read; `snippet` and `content` are only
+fallbacks. `date` becomes the hit's date after the same plausibility gate
+Brave uses. `rerank_score` and `authority` are not surfaced: the API already
+returns its ranked order, and the card has nothing useful to do with a score.
+
+A 401 names the key, a 402 says the balance is empty, a 400 points at the
+query, and 408/5xx are reported as "wait and retry" — the engine never retries
+on its own. A 200 with an empty `results` array is a valid zero-hit answer
+(and is not billed).
+
+This is **not** `deepseek-official`: the native engine uses the DSH in-app
+account and runs only inside the host, while `deepseek-api` is the HTTP API
+with a key you can also use from a one-shot CLI.
+
 ## Credentials
 
 Engine credentials live in `~/.dsh/dsh-network.json`, next to the rest of the
@@ -405,8 +456,9 @@ These fields shape the whole chain. See
 
 For headless and CLI runs the equivalents are `DSH_NETWORK_SEARXNG_URL`,
 `DSH_NETWORK_GITHUB_TOKEN` (legacy channel, still honored),
-`DSH_NETWORK_BRAVE_API_KEY`, `DSH_NETWORK_MOJEEK_COOKIE`, and
-`DSH_NETWORK_TAVILY_API_KEY` (single-engine runs), and the two maps the
+`DSH_NETWORK_BRAVE_API_KEY`, `DSH_NETWORK_MOJEEK_COOKIE`,
+`DSH_NETWORK_TAVILY_API_KEY`, and `DSH_NETWORK_DEEPSEEK_API_KEY` (or the
+SDK-standard `DEEPSEEK_API_KEY`) for single-engine runs, and the two maps the
 host packs into every call — `DSH_NETWORK_SEARCH_ENGINE_API_KEYS` and
 `DSH_NETWORK_ENGINE_OPTIONS`. The maps are JSON and are not meant to be
 set by hand; see [configuration.md](configuration.md#environment-variables).

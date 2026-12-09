@@ -91,7 +91,7 @@ describe('host search dispatcher', () => {
     expect(JSON.stringify(result)).not.toContain('secret')
   })
 
-  it.each(['so360', 'mojeek-free', 'mojeek', 'tavily'])('preserves upstream %s in native fallback and CLI-only chains', async (id) => {
+  it.each(['so360', 'mojeek-free', 'mojeek', 'tavily', 'deepseek-api'])('preserves upstream %s in native fallback and CLI-only chains', async (id) => {
     const nativeSearch = vi.fn().mockRejectedValue(new Error('fixture failure'))
     const runCli = vi.fn().mockResolvedValue(cliResult(id))
     const config = { searchEngines: [nativeId, id] }

@@ -68,6 +68,16 @@ export {
   buildTavilyRequest,
   parseTavilyResults,
 } from './tavily.ts'
+export {
+  DeepseekApiSearchEngine,
+  DEEPSEEK_API_ENGINE_ID,
+  DEEPSEEK_API_ENDPOINT,
+  DEEPSEEK_API_KEY_ENV,
+  DEEPSEEK_API_KEY_FALLBACK_ENV,
+  DEEPSEEK_API_AUTH_HEADER,
+  buildDeepseekApiRequest,
+  parseDeepseekApiResults,
+} from './deepseek-api.ts'
 // web_sitemap is the curated portal catalog used by the LLM to pick
 // authoritative sources. It lives outside the engine registry (it is
 // pure data, not a search backend) so we only re-export it from here
@@ -85,13 +95,15 @@ import { BraveSearchEngine } from './brave.ts'
 import { MojeekFreeSearchEngine } from './mojeek-free.ts'
 import { MojeekSearchEngine } from './mojeek.ts'
 import { TavilySearchEngine } from './tavily.ts'
+import { DeepseekApiSearchEngine } from './deepseek-api.ts'
 
 /** The process-wide registry. Call `registerDefaultEngines` at startup. */
 export const defaultRegistry = new SearchEngineRegistry()
 
 /**
  * Register Bing, DuckDuckGo, Baidu, 360搜索, GitHub, SearXNG, Brave,
- * Mojeek (free), Mojeek (official Search API) and Tavily as the search chain.
+ * Mojeek (free), Mojeek (official Search API), Tavily and DeepSeek Search
+ * API as the search chain.
  *
  * The chain runs engines in registration order, so the most reliable (Bing)
  * goes first. Registration order is NOT the default chain — that is
@@ -102,8 +114,11 @@ export const defaultRegistry = new SearchEngineRegistry()
  * they share a host and so should sit at the chain tail for the same reason
  * a fresh install must not touch mojeek.com unless explicitly added.
  *
- * Tavily sits at the very tail: every query is billed and the keyless tier
- * is rate-limited, so a fresh install must not hit api.tavily.com at all.
+ * Tavily and DeepSeek Search API sit at the very tail: every query is billed
+ * (Tavily's keyless tier is rate-limited), so a fresh install must not hit
+ * api.tavily.com or api.deepseek.com at all. `deepseek-api` is NOT
+ * `deepseek-official`: the latter is the DSH-native, account-scoped provider
+ * that runs inside the host, while this one is the standalone keyed HTTP API.
  *
  * Override the chain via `DSH_NETWORK_SEARCH_ENGINES` or the settings UI.
  */
@@ -119,6 +134,7 @@ export function registerDefaultEngines(registry: SearchEngineRegistry = defaultR
     new MojeekFreeSearchEngine(),
     new MojeekSearchEngine(),
     new TavilySearchEngine(),
+    new DeepseekApiSearchEngine(),
   ]
   for (const e of engines) registry.register(e)
   return engines

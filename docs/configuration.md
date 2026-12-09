@@ -112,7 +112,7 @@ used. Two further properties come with the gate:
 
 ## Engines
 
-The default chain is **Bing → DuckDuckGo → Baidu**. Four more engines are
+The default chain is **Bing → DuckDuckGo → Baidu**. More engines are
 available, all opt-in, and they need nothing beyond the fields above:
 
 - **360搜索 (`so360`)** — keyless Chinese index at `https://www.so.com/s`. No
@@ -144,6 +144,14 @@ available, all opt-in, and they need nothing beyond the fields above:
   Rate-gated by IP (bursts get a 403 for a few minutes) and
   English-heavy, so it belongs at the tail of the chain — see
   [search-engines.md](search-engines.md#mojeek-free).
+- **Tavily** — keyed and billed, with a documented rate-limited keyless mode.
+  Add `tavily`, paste the key (or skip it and stay on the keyless tier); see
+  [search-engines.md](search-engines.md#tavily).
+- **DeepSeek Search API** — keyed and billed (about ¥5 per 1,000 successful
+  requests). Add `deepseek-api` and paste the DeepSeek API key. It is not the
+  same engine as the host-native `deepseek-official`, which uses the DSH
+  in-app account. See
+  [search-engines.md](search-engines.md#deepseek-search-api).
 
 The dialogs, the full per-engine option tables (`country`, `freshness`,
 `categories`, `pageno`, …), and how credentials are stored and resolved live in
@@ -158,6 +166,8 @@ The dialogs, the full per-engine option tables (`country`, `freshness`,
 | `DSH_NETWORK_SEARXNG_URL` | CLI | SearXNG endpoint (default `http://127.0.0.1:8888`). |
 | `DSH_NETWORK_GITHUB_TOKEN` | CLI | Legacy GitHub credential channel (still honored after the engine API-key map). |
 | `DSH_NETWORK_BRAVE_API_KEY` | CLI | Standalone Brave key for a single-shot CLI run outside the host. |
+| `DSH_NETWORK_DEEPSEEK_API_KEY` | CLI | Standalone DeepSeek Search API key (`deepseek-api`) for a single-shot CLI run outside the host. |
+| `DEEPSEEK_API_KEY` | CLI | SDK-standard fallback for `deepseek-api`; consulted after the plugin-scoped variable. |
 | `DSH_NETWORK_MOJEEK_COOKIE` | CLI | Standalone `mojeek-free` `chllg=…` cookie for a single-shot CLI run outside the host (`mojeek-login` prints it). |
 | `DSH_NETWORK_SEARCH_ENGINE_API_KEYS` | CLI | JSON map `{ engineId: key }` the host packs into every `/invoke` env snapshot. Not meant to be set by hand. |
 | `DSH_NETWORK_ENGINE_OPTIONS` | CLI | JSON map `{ engineId: { … } }` of per-engine options from the settings dialog's `key=value` textarea. |

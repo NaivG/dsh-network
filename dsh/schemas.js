@@ -316,7 +316,7 @@ const WEB_CONFIG_PATCH_SCHEMA = {
     searchEngines: {
       type: 'array',
       items: { type: 'string' },
-      description: 'Search-engine chain order; one of bing, duckduckgo, baidu, so360, github, searxng, brave, mojeek-free, mojeek, tavily, deepseek-official (DSH host only).',
+      description: 'Search-engine chain order; one of bing, duckduckgo, baidu, so360, github, searxng, brave, mojeek-free, mojeek, tavily, deepseek-api, deepseek-official (DSH host only).',
     },
     searchEngineConfigs: {
       type: 'object',

@@ -136,11 +136,15 @@ Keyed engines declare `auth = { header, scheme, apiKeyEnv }` (Brave:
 The CLI — never the engine — holds the secret: it resolves
 `DSH_NETWORK_SEARCH_ENGINE_API_KEYS[engineId]` (a JSON map `configToEnv()`
 packs into every `/invoke` env snapshot), falls back to the engine's
-single-engine `apiKeyEnv`, then to the legacy `DSH_NETWORK_GITHUB_TOKEN`, and
-injects the header. Engines receive only `hasApiKey`. With no key the CLI
-sends NO request at all: it synthesizes a 401 body so the engine classifies
-"no credential" and "rejected credential" on one code path (the general form
-of the `requiresToken` trick the GitHub code index already used).
+single-engine `apiKeyEnv`, then to the engine's own legacy/standard variable
+(`DSH_NETWORK_GITHUB_TOKEN` for GitHub, `DEEPSEEK_API_KEY` for the DeepSeek
+Search API), and injects the header. Engines receive only `hasApiKey`. With no
+key the CLI sends NO request at all: it synthesizes a 401 body so the engine
+classifies "no credential" and "rejected credential" on one code path (the
+general form of the `requiresToken` trick the GitHub code index already used).
+The GitHub token is injected for the `github` engine **only**
+(`composeSearchHeaders`, `src/search-headers.ts`): a global spread replaced
+other engines' Bearer credentials and leaked the token to their hosts.
 
 Engine-specific notes (the user-facing version, with the option tables, is in
 [search-engines.md](search-engines.md)):
@@ -149,8 +153,8 @@ Engine-specific notes (the user-facing version, with the option tables, is in
   fused by RRF. Code search needs a token; anonymous search is limited to
   10 req/min per IP. `githubIndexes` pins the index selection (empty =
   automatic intent routing), `githubSort` defaults to `best`.
-- **Brave** is billed per query (its free tier is gone), so it sits last in
-  the registry, is absent from the default chain, and — because the CLI
+- **Brave** is billed per query (its free tier is gone), so it sits at the
+  registry tail, is absent from the default chain, and — because the CLI
   short-circuits a keyed engine with no key — sends no request until a key
   exists. `plausiblePublishedAt` accepts only an ISO-8601 timestamp whose
   year lands in [1990, next year]; real responses have carried broken
@@ -159,6 +163,16 @@ Engine-specific notes (the user-facing version, with the option tables, is in
   `DSH_NETWORK_ENGINE_OPTIONS` as `{ engineId: { … } }`; the engine validates
   every field itself (`buildBraveUrl` is the reference) so a typo cannot burn
   a billed call on a 422.
+- **DeepSeek Search API** (id `deepseek-api`, `src/engines/deepseek-api.ts`)
+  is the standalone `POST /v1/tools/search` JSON API with a Bearer key. It is
+  billed per successful request, so it sits at the very tail and is absent
+  from the default chain; a missing key short-circuits before the wire (there
+  is no keyless tier). It is deliberately a different id from
+  `deepseek-official`, the DSH-native provider that runs inside the host on
+  the in-app account — the two paths never share a registration, and a chain
+  may carry both. `resolveEngineApiKey` consults the plugin-scoped
+  `DSH_NETWORK_DEEPSEEK_API_KEY` first and then the SDK-standard
+  `DEEPSEEK_API_KEY`, so an existing SDK environment works unchanged.
 - **SearXNG** is a self-hosted JSON-API engine; its endpoint comes from
   `DSH_NETWORK_SEARXNG_URL` (default `http://127.0.0.1:8888`), and
   private-network access is granted only when the configured endpoint is
@@ -180,8 +194,8 @@ Engine-specific notes (the user-facing version, with the option tables, is in
   the user sees results, never a stale-cookie warning. Because the host always
   has that session, the settings dialog renders **no** key field for this
   engine; the standalone CLI still uses the explicit `mojeek-login` verb plus
-  `DSH_NETWORK_MOJEEK_COOKIE`. `mojeek-free` sits last in the registry and is
-  absent from the default chain.
+  `DSH_NETWORK_MOJEEK_COOKIE`. `mojeek-free` sits at the registry tail (Tavily
+  and DeepSeek Search API follow it) and is absent from the default chain.
 - **Engine ids are normalized at every boundary.** `normalizeEngineId` /
   `normalizeEngineIds` (`src/engines/types.ts`, applied at the CLI's env
   boundary: chain, key map, options map, `--engine`) is mirrored by

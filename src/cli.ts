@@ -43,6 +43,7 @@ import { DEFAULT_MAX_TOTAL_CHARS } from './feed.ts'
 import { runHttpRequest } from './http_request.ts'
 import { downloadFile, DEFAULT_DOWNLOAD_MAX_BYTES, type DownloadDest } from './download.ts'
 import { isPrivateHost, parseHttpUrl } from './network.ts'
+import { composeSearchHeaders } from './search-headers.ts'
 import {
   applyCacheToFetch,
   applyCacheToHttp,
@@ -54,6 +55,8 @@ import {
 import {
   defaultRegistry,
   registerDefaultEngines,
+  DEEPSEEK_API_ENGINE_ID,
+  DEEPSEEK_API_KEY_FALLBACK_ENV,
   MOJEEK_FREE_CHALLENGE_MARKER,
   MOJEEK_FREE_ENGINE_ID,
   normalizeEngineId,
@@ -454,8 +457,8 @@ function helpText(): string {
     '  --max-bytes       int        Byte cap for one download (default 100 MB; the transfer',
     '                                FAILS past the cap, it never truncates)',
     '',
-    'Engine choices for search: bing, duckduckgo, baidu, so360, github, searxng, brave, mojeek-free, mojeek, tavily.',
-    'Default chain is the order given above; the six after the three default engines are opt-in.',
+    'Engine choices for search: bing, duckduckgo, baidu, so360, github, searxng, brave, mojeek-free, mojeek, tavily, deepseek-api.',
+    'Default chain is the order given above; everything after the three default engines is opt-in.',
     'GitHub engine: hybrid REST search (repositories/code/issues/users). Code search needs',
     '  DSH_NETWORK_GITHUB_TOKEN; anonymous search is limited to 10 req/min per IP.',
     '360搜索 engine (`so360`): keyless Chinese index at https://www.so.com/s. IP rate-limited — a burst',
@@ -502,6 +505,16 @@ function helpText(): string {
     '  country=<country name> (only if topic=general), language=en|fr|zh-cn (ISO 639-1 or English name),',
     '  exact_match=true|false, safe_search=true|false. Unknown keys and out-of-vocabulary values',
     '  are dropped before the request is built, so a typo can\'t burn a billed call on a 422.',
+    'DeepSeek Search API engine (`deepseek-api`): DeepSeek\'s hosted web search',
+    '  (https://api-docs.deepseek.com/zh-cn/guides/search/). POST https://api.deepseek.com/v1/tools/search',
+    '  with a JSON body; auth is `Authorization: Bearer <key>`. Bills about ¥5 per 1,000 successful',
+    '  requests; without a key the engine sends NO request. The key comes from the host-injected',
+    '  DSH_NETWORK_SEARCH_ENGINE_API_KEYS map, DSH_NETWORK_DEEPSEEK_API_KEY, or the SDK-standard',
+    '  DEEPSEEK_API_KEY for a standalone run. Search operators (site:, -site:, "...", lang:, after:,',
+    '  before:) pass through inside the query. Optional `options` (one key=value per line):',
+    '  oriQuestion=<the user\'s original question, 1-128 chars>, localization=<IP address>.',
+    '  NOT the same as `deepseek-official`: that one is the DSH-native, account-scoped provider;',
+    '  `deepseek-api` is the standalone keyed HTTP API and the two never share a registration.',
     'web_sitemap: curated table of authoritative portals (domain, description, category, priority,',
     '  searchUrl template). Helps the model skip generic search for known sources.',
   ].join('\n')
@@ -607,7 +620,9 @@ function readEnvApiKeys(env: NodeJS.ProcessEnv): Record<string, string> {
  * is what makes a standalone `dsh-network search --engine brave` work when
  * the environment carries only that one secret. GitHub's long-standing
  * `DSH_NETWORK_GITHUB_TOKEN` joins the chain so the token that predates the
- * generic keys map keeps working.
+ * generic keys map keeps working; DeepSeek's own `DEEPSEEK_API_KEY` does the
+ * same for its Search API, so a user who already exported the SDK variable
+ * does not have to duplicate the secret under a plugin-scoped name.
  */
 function resolveEngineApiKey(
   engine: SearchEngine,
@@ -624,6 +639,10 @@ function resolveEngineApiKey(
   if (engine.id === 'github') {
     const legacy = env.DSH_NETWORK_GITHUB_TOKEN
     if (typeof legacy === 'string' && legacy.trim() !== '') return legacy.trim()
+  }
+  if (engine.id === DEEPSEEK_API_ENGINE_ID) {
+    const sdk = env[DEEPSEEK_API_KEY_FALLBACK_ENV]
+    if (typeof sdk === 'string' && sdk.trim() !== '') return sdk.trim()
   }
   return ''
 }
@@ -886,12 +905,13 @@ async function runSearch(flags: CliFlags, config: ParsedConfig, ctx?: RunContext
       // current instance) bypass this gate — the request still ships, just
       // with `authFor`'s `fallbackHeader` instead of a real credential.
       const authBlocked = engine.auth !== undefined && !engine.auth.optional && !hasApiKey
-      let headers: Record<string, string> = {
-        ...engine.defaultHeaders,
-        ...authHeadersFor(engine, apiKey),
-        ...(config.githubToken !== '' ? { authorization: `Bearer ${config.githubToken}` } : {}),
-        ...(flags.headers ?? {}),
-      }
+      let headers: Record<string, string> = composeSearchHeaders({
+        engineId: engine.id,
+        defaultHeaders: engine.defaultHeaders,
+        authHeaders: authHeadersFor(engine, apiKey),
+        githubToken: config.githubToken,
+        callerHeaders: flags.headers,
+      })
       // Hybrid engines (e.g. GitHub) fan out into several parallel
       // requests and fuse the bodies themselves; classic engines stay
       // on the single-request path.
@@ -953,12 +973,13 @@ async function runSearch(flags: CliFlags, config: ParsedConfig, ctx?: RunContext
           if (refreshed !== '') {
             apiKey = refreshed
             hasApiKey = true
-            headers = {
-              ...engine.defaultHeaders,
-              ...authHeadersFor(engine, apiKey),
-              ...(config.githubToken !== '' ? { authorization: `Bearer ${config.githubToken}` } : {}),
-              ...(flags.headers ?? {}),
-            }
+            headers = composeSearchHeaders({
+              engineId: engine.id,
+              defaultHeaders: engine.defaultHeaders,
+              authHeaders: authHeadersFor(engine, apiKey),
+              githubToken: config.githubToken,
+              callerHeaders: flags.headers,
+            })
             const retryRequests = engine.buildRequests?.(query, buildRequestOptions(engine, max, hasApiKey, apiKey, config))
             // Same gate as the outer authBlocked — see that comment for the
             // optional-key rule. The retry path mirrors it so a re-solved

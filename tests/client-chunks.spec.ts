@@ -389,7 +389,7 @@ describe('browser-half chunks render through the loader contract', () => {
 
     // Ground truth for "this engine offers a key field". Pinned HERE, not read
     // from the chunk, so dropping an entry from ENGINE_HAS_API_KEY fails.
-    const KEYED = new Set(['brave', 'mojeek', 'tavily'])
+    const KEYED = new Set(['brave', 'mojeek', 'tavily', 'deepseek-api'])
 
     for (const id of engines) {
       // `ENGINE_LABELS` must know the id, or the (locked) category field and

@@ -71,6 +71,15 @@ import {
   buildTavilyRequest,
   parseTavilyResults,
 } from '../src/engines/tavily.ts'
+import {
+  DEEPSEEK_API_AUTH_HEADER,
+  DEEPSEEK_API_ENGINE_ID,
+  DEEPSEEK_API_KEY_ENV,
+  DEEPSEEK_API_KEY_FALLBACK_ENV,
+  DeepseekApiSearchEngine,
+  buildDeepseekApiRequest,
+  parseDeepseekApiResults,
+} from '../src/engines/deepseek-api.ts'
 import { cleanText, defaultRegistry, registerDefaultEngines } from '../src/engines/index.ts'
 import {
   SO360_ENGINE_ID,
@@ -605,7 +614,7 @@ describe('GitHubSearchEngine', () => {
   it('is registered in the default registry as chain tail', () => {
     registerDefaultEngines(defaultRegistry)
     const all = defaultRegistry.all().map((e) => e.id)
-    expect(all).toEqual(['bing', 'duckduckgo', 'baidu', 'so360', 'github', 'searxng', 'brave', 'mojeek-free', 'mojeek', 'tavily'])
+    expect(all).toEqual(['bing', 'duckduckgo', 'baidu', 'so360', 'github', 'searxng', 'brave', 'mojeek-free', 'mojeek', 'tavily', 'deepseek-api'])
   })
 })
 
@@ -1720,6 +1729,252 @@ describe('TavilySearchEngine', () => {
     // engine itself is supposed to short-circuit before the wire.
     expect(buildTavilyRequest('')).toBeNull()
     expect(buildTavilyRequest('   ')).toBeNull()
+  })
+})
+
+// ──────────────────── deepseek search api engine (deepseek-api) ──────────────
+describe('DeepseekApiSearchEngine', () => {
+  const savedOptions = process.env.DSH_NETWORK_ENGINE_OPTIONS
+  beforeAll(() => {
+    delete process.env.DSH_NETWORK_ENGINE_OPTIONS
+  })
+  afterAll(() => {
+    if (savedOptions === undefined) delete process.env.DSH_NETWORK_ENGINE_OPTIONS
+    else process.env.DSH_NETWORK_ENGINE_OPTIONS = savedOptions
+  })
+
+  it('declares the bearer credential and is a different engine from deepseek-official', () => {
+    // `deepseek-official` is the DSH-native, account-scoped provider; this id
+    // is the standalone keyed HTTP API. Collapsing them would either send the
+    // host-only id to the CLI or hijack the native account path.
+    const engine = new DeepseekApiSearchEngine()
+    expect(engine.id).toBe(DEEPSEEK_API_ENGINE_ID)
+    expect(engine.displayName).toBe('DeepSeek Search API')
+    expect(engine.endpoint).toBe('https://api.deepseek.com/v1/tools/search')
+    expect(engine.auth).toEqual({
+      header: DEEPSEEK_API_AUTH_HEADER,
+      scheme: 'bearer',
+      apiKeyEnv: DEEPSEEK_API_KEY_ENV,
+    })
+    expect(engine.id).not.toBe('deepseek-official')
+    // No keyless tier: a missing key must short-circuit at the CLI instead of
+    // producing a mystery 401 (or a billed attempt the user never authorized).
+    expect(engine.auth?.optional).toBeUndefined()
+    expect(engine.auth?.fallbackHeader).toBeUndefined()
+  })
+
+  it('is accepted by the CLI config vocabulary but stays out of the default chain', () => {
+    expect(normalizeConfig({ searchEngines: ['deepseek-api'] }).searchEngines).toEqual(['deepseek-api'])
+    expect(normalizeConfig({}).searchEngines).toEqual(['bing', 'duckduckgo', 'baidu'])
+  })
+
+  it('buildDeepseekApiRequest pins POST + JSON body + content-type', () => {
+    const req = buildDeepseekApiRequest('rust vs go', {})
+    expect(req?.method).toBe('POST')
+    expect(req?.url).toBe('https://api.deepseek.com/v1/tools/search')
+    expect(req?.contentType).toBe('application/json')
+    const body = JSON.parse(String(req?.body))
+    expect(body.query).toBe('rust vs go')
+    // Default 10 when neither perPage nor max is supplied.
+    expect(body.count).toBe(10)
+    // The plugin has one excerpt field per hit, so a full page body is never
+    // requested — web_fetch is the tool for that.
+    expect(body).not.toHaveProperty('need_content')
+  })
+
+  it('clamps count to 1..50 and lets the call cap win over max', () => {
+    const upper = JSON.parse(String(buildDeepseekApiRequest('q', { perPage: 80 })?.body))
+    expect(upper.count).toBe(50)
+    const lower = JSON.parse(String(buildDeepseekApiRequest('q', { perPage: 0 })?.body))
+    expect(lower.count).toBe(1)
+    const standalone = JSON.parse(String(buildDeepseekApiRequest('q', { max: 8 })?.body))
+    expect(standalone.count).toBe(8)
+    const pinned = JSON.parse(String(buildDeepseekApiRequest('q', { perPage: 5, max: 8 })?.body))
+    expect(pinned.count).toBe(5)
+  })
+
+  it('passes through only the documented option vocabulary', () => {
+    // Valid fields survive; unknown keys are dropped and the free-form
+    // textarea can never override the result cap (perPage lives outside it).
+    const req = buildDeepseekApiRequest('q', {
+      oriQuestion: 'which is faster?',
+      localization: '203.0.113.7',
+      count: 50,
+      needContent: true,
+      bogus: 'unknown key',
+    })
+    const body = JSON.parse(String(req?.body))
+    expect(body.ori_question).toBe('which is faster?')
+    expect(body.localization).toBe('203.0.113.7')
+    expect(body.count).toBe(10)
+    expect(body).not.toHaveProperty('bogus')
+    expect(body).not.toHaveProperty('need_content')
+  })
+
+  it('drops malformed oriQuestion / localization before the billed call', () => {
+    // Over-long intent text is DROPPED, not truncated: a shortened question
+    // is a different intent, and the API would answer 400.
+    const bad = JSON.parse(String(buildDeepseekApiRequest('q', {
+      oriQuestion: 'x'.repeat(129),
+      localization: 'example.com',
+    })?.body))
+    expect(bad).not.toHaveProperty('ori_question')
+    expect(bad).not.toHaveProperty('localization')
+    // A loose IPv6 shape still passes the gate.
+    const v6 = JSON.parse(String(buildDeepseekApiRequest('q', { localization: '2001:db8::1' })?.body))
+    expect(v6.localization).toBe('2001:db8::1')
+  })
+
+  it('buildRequests returns [] on an empty query (no POST issued)', () => {
+    expect(buildDeepseekApiRequest('')).toBeNull()
+    expect(buildDeepseekApiRequest('   ')).toBeNull()
+  })
+
+  it('parseDeepseekApiResults: summary is the model-facing excerpt, date round-trips', () => {
+    const body = JSON.stringify({
+      results: [
+        {
+          rerank_score: 2.4,
+          title: 'DeepSeek V4 发布',
+          url: 'https://example.com/deepseek-v4',
+          snippet: 'Short frontend excerpt.',
+          summary: 'Long summary meant for the model to read.',
+          content: '',
+          site_name: 'Example News',
+          date: '2026-06-01T00:00:00+00:00',
+          authority: 3,
+        },
+        {
+          title: '',
+          url: 'https://b.example/2',
+          snippet: 'Only a short snippet here.',
+          date: 'not-a-date',
+        },
+      ],
+    })
+    const items = parseDeepseekApiResults(body, 10)
+    expect(items.length).toBe(2)
+    expect(items[0]?.snippet).toContain('Long summary meant for the model')
+    expect(items[0]?.published_at).toBe('2026-06-01T00:00:00+00:00')
+    // A missing title falls back to the URL; a non-ISO date is dropped.
+    expect(items[1]?.title).toBe('https://b.example/2')
+    expect(items[1]?.snippet).toBe('Only a short snippet here.')
+    expect(items[1]?.published_at).toBeUndefined()
+  })
+
+  it('parseDeepseekApiResults: bad URLs / duplicates / implausible dates degrade silently', () => {
+    const body = JSON.stringify({
+      results: [
+        { url: '/relative', title: 'Bad URL' },
+        { url: '', title: 'Missing URL' },
+        { url: 'https://a.example/1', title: 'First', date: '1970-01-01T00:00:00+00:00' },
+        { url: 'https://a.example/1', title: 'Duplicate' },
+      ],
+    })
+    const items = parseDeepseekApiResults(body, 10)
+    expect(items.length).toBe(1)
+    expect(items[0]?.title).toBe('First')
+    expect(items[0]?.published_at).toBeUndefined()
+  })
+
+  it('parseDeepseekApiResults: empty / non-JSON / shape-less bodies return []', () => {
+    expect(parseDeepseekApiResults('', 10)).toEqual([])
+    expect(parseDeepseekApiResults('not json', 10)).toEqual([])
+    expect(parseDeepseekApiResults(JSON.stringify({ results: [] }), 10)).toEqual([])
+    expect(parseDeepseekApiResults(JSON.stringify({ query: 'x' }), 10)).toEqual([])
+  })
+
+  it('parseMany: an empty results array is a valid zero-hit answer, not an error', () => {
+    const res = new DeepseekApiSearchEngine().parseMany(
+      [{ key: DEEPSEEK_API_ENGINE_ID, body: JSON.stringify({ results: [] }), status: 200, headers: {} }],
+      10,
+    )
+    expect(res.items).toEqual([])
+    expect(res.warnings).toBeUndefined()
+  })
+
+  it('parseMany: 401 / 402 / 400 / 429 each name their own fix', () => {
+    const engine = new DeepseekApiSearchEngine()
+    const unauthorized = engine.parseMany(
+      [{ key: DEEPSEEK_API_ENGINE_ID, body: JSON.stringify({ error: { message: 'Invalid API key' } }), status: 401, headers: {} }],
+      10,
+    )
+    expect(unauthorized.warnings?.[0]).toContain('authentication failed')
+    expect(unauthorized.warnings?.[0]).toContain('Invalid API key')
+    expect(unauthorized.warnings?.[0]).toContain(DEEPSEEK_API_KEY_ENV)
+    expect(unauthorized.warnings?.[0]).toContain(DEEPSEEK_API_KEY_FALLBACK_ENV)
+
+    const noKey = engine.parseMany(
+      [{ key: DEEPSEEK_API_ENGINE_ID, body: '', status: 401, headers: {} }],
+      10,
+    )
+    expect(noKey.warnings?.[0]).toContain('authentication failed')
+
+    const balance = engine.parseMany(
+      [{ key: DEEPSEEK_API_ENGINE_ID, body: '', status: 402, headers: {} }],
+      10,
+    )
+    expect(balance.warnings?.[0]).toContain('insufficient balance')
+    expect(balance.warnings?.[0]).toContain('Top up')
+
+    const rejected = engine.parseMany(
+      [{ key: DEEPSEEK_API_ENGINE_ID, body: JSON.stringify({ error: { message: "'count' must be between 1 and 50" } }), status: 400, headers: {} }],
+      10,
+    )
+    expect(rejected.warnings?.[0]).toContain('request rejected')
+    expect(rejected.warnings?.[0]).toContain('count')
+
+    const limited = engine.parseMany(
+      [{ key: DEEPSEEK_API_ENGINE_ID, body: '', status: 429, headers: {} }],
+      10,
+    )
+    expect(limited.warnings?.[0]).toContain('rate limited')
+    expect(limited.warnings?.[0]).toContain('100 QPS')
+  })
+
+  it('parseMany: 408 / 5xx are the wait-and-retry bucket', () => {
+    const engine = new DeepseekApiSearchEngine()
+    for (const status of [408, 500, 504]) {
+      const res = engine.parseMany(
+        [{ key: DEEPSEEK_API_ENGINE_ID, body: '', status, headers: {} }],
+        10,
+      )
+      expect(res.warnings?.[0]).toContain('upstream error')
+      expect(res.warnings?.[0]).toContain('wait and retry')
+    }
+  })
+
+  it('parseMany: a 200 with a foreign body is reported, not read as zero hits', () => {
+    const engine = new DeepseekApiSearchEngine()
+    const notJson = engine.parseMany(
+      [{ key: DEEPSEEK_API_ENGINE_ID, body: '<html>gateway</html>', status: 200, headers: {} }],
+      10,
+    )
+    expect(notJson.items).toEqual([])
+    expect(notJson.warnings?.[0]).toContain('not JSON')
+    const noResults = engine.parseMany(
+      [{ key: DEEPSEEK_API_ENGINE_ID, body: JSON.stringify({ data: [] }), status: 200, headers: {} }],
+      10,
+    )
+    expect(noResults.warnings?.[0]).toContain('unexpected response shape')
+  })
+
+  it('parseMany: transport failure lands in warnings, items stay empty', () => {
+    const res = new DeepseekApiSearchEngine().parseMany(
+      [{ key: DEEPSEEK_API_ENGINE_ID, body: '', status: 0, error: 'getaddrinfo ENOTFOUND api.deepseek.com' }],
+      10,
+    )
+    expect(res.items).toEqual([])
+    expect(res.warnings?.[0]).toContain('ENOTFOUND')
+  })
+
+  it('parse: single-body compatibility path mirrors parseMany', () => {
+    const body = JSON.stringify({
+      results: [{ url: 'https://a.example/1', title: 'T', summary: 'S' }],
+    })
+    const items = new DeepseekApiSearchEngine().parse(body, 10)
+    expect(items.length).toBe(1)
+    expect(items[0]?.snippet).toBe('S')
   })
 })
 
