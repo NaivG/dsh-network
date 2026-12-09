@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project aims to adhere to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 as far as the public npm surface (`@naivg/dsh-network`) is concerned.
 
-## [Unreleased]
+## [1.4.1] - 2026-12-9
 
 ### Added
 

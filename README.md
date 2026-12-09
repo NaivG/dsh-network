@@ -17,19 +17,24 @@ Let DeepSeek Harness access the internet seamlessly.
 
 </div>
 
-`dsh-network` gives DeepSeek Harness a full web toolkit: five model-facing tools
-(plus an opt-in downloader), a **Network** settings section, a sidebar
-web-search panel, and tool cards that render like first-party ones. It replaces
-the official `tool-web` `web_search` / `web_fetch` with a long-lived loopback
-Node process. It's also ready to use right out of the box.
+`dsh-network` gives DeepSeek Harness a full web toolkit, a **Network** settings 
+section, a sidebarweb-search panel, and tool cards that render like first-party 
+ones. It replaces the official `tool-web` `web_search` / `web_fetch` with a 
+long-lived loopback Node process. It's also ready to use right out of the box.
 
 Requires `dsh 0.1.0.rc2` or later. See [One thing to know](#one-thing-to-know).
 
 ## Quick Install
 
+### For web users
+
 ```bash
 dsh plugin --profile web add @naivg/dsh-network
 ```
+
+### For desktop users
+
+Simply install the plugin via Plugin -> Add Plugin -> type `@naivg/dsh-network`.
 
 See [Installation](#Install).
 

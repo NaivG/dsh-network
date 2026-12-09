@@ -17,18 +17,24 @@
 
 </div>
 
-`dsh-network` 为 DeepSeek Harness 配齐了一整套网络工具:五个面向模型的工具
-(外加一个默认关闭的下载工具)、一个**网络**设置分区、一个侧边栏网页搜索面板,
-以及看起来与应用其余部分并无二致的工具卡片。它接管官方 `tool-web` 的
-`web_search` / `web_fetch`, 换成一个常驻的本地回环 Node 进程。同时开箱即用。
+`dsh-network` 为 DeepSeek Harness 配齐了一整套网络工具、一个**网络**设置分区、
+一个侧边栏网页搜索面板,以及看起来与应用其余部分并无二致的工具卡片。
+它接管官方 `tool-web` 的 `web_search` / `web_fetch`, 换成一个常驻的本地回环 Node 进程。
+同时开箱即用。
 
 需要 `dsh 0.1.0.rc2` 或更高版本。见 [需知事项](#需知事项)。
 
 ## 快速安装
 
+### 网页端
+
 ```bash
 dsh plugin --profile web add @naivg/dsh-network
 ```
+
+### 桌面端
+
+在 插件 -> 添加插件 -> 输入 `@naivg/dsh-network` 安装。
 
 详见 [安装](#安装)。
 
